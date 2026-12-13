@@ -11,13 +11,15 @@ pub struct Objective {
 }
 
 impl Objective {
+    fn encode_sheets(n: usize, fill: f64) -> f64 {
+        let base = (n - 1) as f64;
+        // A tiny positive fill can round away. Keep the score in (n - 1, n].
+        (base + fill).max(base.next_up())
+    }
+
     /// Integer sheet count recovered from the float encoding.
     pub fn sheets_used_int(&self) -> usize {
-        if self.sheets_used <= 0.0 {
-            0
-        } else {
-            self.sheets_used as usize + 1
-        }
+        self.sheets_used.ceil() as usize
     }
 
     /// Metric sent as `secondary_objective` in progress messages (web chart, Excel R3).
@@ -283,7 +285,7 @@ impl Solution {
         let sheet_area = problem.sheet.width as u64 * problem.sheet.height as u64;
         let fill = piece_area_last as f64 / sheet_area as f64;
         Objective {
-            sheets_used: (n - 1) as f64 + fill,
+            sheets_used: Objective::encode_sheets(n, fill),
             drop_consolidation_score: self.drop_consolidation_score(problem),
             layout_score: CUT_LINE_WEIGHT * self.cut_line_concentration_score(problem)
                 + STRIP_WEIGHT * self.strip_structure_score(problem),
@@ -651,6 +653,24 @@ mod tests {
 
     fn place(piece_idx: usize, x: u32, y: u32) -> Placement {
         Placement { sheet_idx: 0, piece_idx, x, y, rotated: false }
+    }
+
+    #[test]
+    fn objective_recovers_sheet_count_for_partial_and_full_sheets() {
+        for dims in [vec![], vec![(100, 60)], vec![(100, 60); 2], vec![(100, 60), (20, 20)]] {
+            let problem = flat_problem(100, 60, &dims);
+            let placements = (0..dims.len())
+                .map(|i| Placement { sheet_idx: i, ..place(i, 0, 0) })
+                .collect();
+            let sol = Solution { placements, leftovers: vec![] };
+            assert_eq!(sol.eval(&problem).sheets_used_int(), sol.sheets_used(), "{dims:?}");
+        }
+    }
+
+    #[test]
+    fn objective_counts_a_last_sheet_with_a_tiny_fill() {
+        let score = Objective::encode_sheets(2, 1e-16);
+        assert!(score > 1.0 && score <= 2.0);
     }
 
     // 2x2 grid of 400x400 pieces: 2 vertical runs of 800 + 2 horizontal runs of 800
