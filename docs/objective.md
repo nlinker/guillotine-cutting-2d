@@ -5,7 +5,7 @@ The fitness of a solution is a three-level lexicographic tuple — `sheets_used`
 
 | Level | Field                      | Direction | Meaning                                                                                                                                                                                                                 |
 |-------|----------------------------|-----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| 1     | `sheets_used`              | minimize  | Fused float: sheet count in the integer part, last-sheet fill fraction in the fractional part (see below). Any *k*-sheet solution is strictly better than any *(k+1)*-sheet solution regardless of the other levels.    |
+| 1     | `sheets_used`              | minimize  | One less than the sheet count plus the fraction of the last sheet used (see below). Any *k*-sheet solution is strictly better than any *(k+1)*-sheet solution regardless of the other levels.    |
 | 2     | `layout_score`             | maximize  | Cut-line concentration score + strip-structure score (see below). Higher means internal cuts align into a few long, reusable lines and pieces stack into mono-width strips — easier to cut and fewer fence repositions. |
 | 3     | `drop_consolidation_score` | maximize  | Sum of squared areas of the disjoint free-region partition of the **last sheet only**, computed straight from `placements`. Rewards a few large, reusable offcuts over many small scattered scraps.                     |
 
@@ -27,7 +27,9 @@ Example (`x` marks area occupied by a piece):
 
 Lower fraction wins within the same count and this pushes the GA to consolidate area onto
 earlier sheets and leave the last one as empty as possible. `Objective::sheets_used_int()` recovers the
-plain integer count for display.
+plain integer count for display by rounding up. A full third sheet scores exactly 3.0,
+which still means three sheets. If a tiny positive fill would round down to the previous
+integer, the score uses the next representable value above it. An empty solution scores zero.
 
 ---
 
